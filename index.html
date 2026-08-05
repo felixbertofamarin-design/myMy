@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="fil">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kalayaan: Laro ng Tunay na Kalayaan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700;9..144,900&family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+  :root{
+    --ink:#0A2540;
+    --sea-deep:#082238;
+    --sea-mid:#0E4363;
+    --sea-light:#1C6E8C;
+    --sun:#F4A300;
+    --sun-light:#FFD976;
+    --coral:#E1553A;
+    --seafoam:#2A9D8F;
+    --sand:#FBF3E3;
+    --sand-dark:#E9D9B4;
+    --ok:#2A9D8F;
+    --warn:#E1553A;
+    --radius:16px;
+    --shadow: 0 10px 30px rgba(8,34,56,0.35);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    font-family:'Public Sans', sans-serif;
+    color:var(--sand);
+    background: linear-gradient(180deg, #06111d 0%, var(--sea-deep) 38%, var(--sea-mid) 70%, var(--sea-light) 100%);
+    min-height:100vh;
+    overflow-x:hidden;
+    position:relative;
+  }
+  h1,h2,h3,.display{
+    font-family:'Fraunces', serif;
+    font-weight:700;
+    letter-spacing:-0.01em;
+    color:var(--sand);
+  }
+  .taglish{font-style:italic; opacity:0.75; font-weight:500;}
+
+  /* ---------- Horizon / Sun signature element ---------- */
+  #horizon{
+    position:fixed; left:0; right:0; bottom:0; height:180px;
+    pointer-events:none; z-index:0; overflow:hidden;
+  }
+  #sunwrap{position:absolute; left:50%; bottom:64px; transform:translateX(-50%); width:140px; height:140px;}
+  .sun-core{
+    position:absolute; inset:0; border-radius:50%;
+    background: radial-gradient(circle at 40% 35%, var(--sun-light), var(--sun) 60%, #c97e00 100%);
+    box-shadow: 0 0 60px 10px rgba(244,163,0,0.55);
+    transition: transform 1.2s ease, box-shadow 1.2s ease;
+  }
+  .ray{
+    position:absolute; left:50%; top:50%; width:6px; height:38px;
+    background:var(--sun-light); border-radius:3px; opacity:0.85;
+    transform-origin: 50% 70px;
+  }
+  .wave-row{position:absolute; left:-10%; width:120%; height:60px;}
+  .wave-row svg{width:100%; height:100%; display:block;}
+  .wave1{bottom:0; animation:drift 18s linear infinite;}
+  .wave2{bottom:14px; opacity:0.65; animation:drift 26s linear infinite reverse;}
+  .wave3{bottom:30px; opacity:0.4; animation:drift 34s linear infinite;}
+  @keyframes drift{ from{transform:translateX(0);} to{transform:translateX(-8%);} }
+  @media (prefers-reduced-motion: reduce){
+    .wave1,.wave2,.wave3{animation:none;}
+    .sun-core{transition:none;}
+  }
+
+  /* ---------- Layout ---------- */
+  #app{position:relative; z-index:1; min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:28px 18px 200px;}
+  .wrap{width:100%; max-width:840px;}
+  .eyebrow{
+    text-transform:uppercase; letter-spacing:0.14em; font-size:12px; font-weight:700;
+    color:var(--sun-light); margin:0 0 6px;
+  }
+  header.top{width:100%; max-width:840px; display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:18px;}
+  .brand{display:flex; align-items:center; gap:10px;}
+  .brand .mark{width:34px; height:34px; border-radius:50%; background:radial-gradient(circle at 35% 30%, var(--sun-light), var(--sun)); box-shadow:0 0 16px rgba(244,163,0,0.6);}
+  .brand span{font-family:'Fraunces',serif; font-weight:700; font-size:18px;}
+  .progress-pips{display:flex; gap:6px;}
+  .pip{width:9px; height:9px; border-radius:50%; background:rgba(251,243,227,0.25); transition:background .3s;}
+  .pip.on{background:var(--sun);}
+
+  .card{
+    background: var(--sand); color:var(--ink);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding:26px 24px;
+    margin-bottom:16px;
+    position:relative;
+    border:1px solid var(--sand-dark);
+  }
+  .card::before{
+    content:""; position:absolute; top:0; left:22px; right:22px; height:4px;
+    background-image: repeating-linear-gradient(90deg, var(--seafoam) 0 10px, transparent 10px 20px);
+    border-radius:0 0 4px 4px;
+  }
+  .card h2{margin:6px 0 10px; font-size:24px;}
+  .card p{line-height:1.55; margin:0 0 10px;}
+  .muted{opacity:0.65; font-size:14px;}
+
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    font-family:'Public Sans',sans-serif; font-weight:700; font-size:15px;
+    padding:13px 22px; border-radius:999px; border:none; cursor:pointer;
+    background:var(--sun); color:var(--ink); box-shadow:0 6px 16px rgba(244,163,0,0.35);
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .btn:hover{transform:translateY(-2px);}
+  .btn:active{transform:translateY(0);}
+  .btn:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible, .opt:focus-visible{
+    outline:3px solid var(--sun-light); outline-offset:2px;
+  }
+  .btn.secondary{background:transparent; color:var(--sand); border:2px solid rgba(251,243,227,0.5); box-shadow:none;}
+  .btn.ghost{background:rgba(10,37,64,0.06); color:var(--ink); box-shadow:none;}
+  .btn.block{width:100%;}
+  .btn:disabled{opacity:0.5; cursor:not-allowed; transform:none;}
+  .row{display:flex; gap:10px; flex-wrap:wrap;}
+  .col2{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+  @media(max-width:640px){ .col2{grid-template-columns:1fr;} }
+
+  input[type=text], textarea, select{
+    width:100%; font-family:'Public Sans',sans-serif; font-size:15px;
+    padding:12px 14px; border-radius:10px; border:2px solid var(--sand-dark);
+    background:#fff; color:var(--ink);
+  }
+  textarea{resize:vertical; min-height:70px;}
+  label{display:block; font-weight:700; font-size:13px; margin:0 0 6px; text-transform:uppercase; letter-spacing:.04em; opacity:0.7;}
+
+  .code-badge{
+    font-family:'Fraunces',serif; font-weight:800; font-size:38px; letter-spacing:0.12em;
+    background:var(--ink); color:var(--sun-light); padding:10px 22px; border-radius:12px;
+    display:inline-block;
+  }
+
+  .opt{
+    display:block; width:100%; text-align:left; padding:14px 16px; margin-bottom:10px;
+    border-radius:12px; border:2px solid var(--sand-dark); background:#fff; cursor:pointer;
+    font-family:'Public Sans',sans-serif; font-size:15px; color:var(--ink); font-weight:600;
+    transition: border-color .15s, background .15s;
+  }
+  .opt:hover{border-color:var(--seafoam);}
+  .opt.selected{border-color:var(--seafoam); background:#EAF6F4;}
+  .opt.correct{border-color:var(--ok); background:#E3F5EF;}
+  .opt.wrong{border-color:var(--warn); background:#FBE9E5;}
+
+  .pillgroup{display:flex; gap:10px; margin-top:10px;}
+  .pill{
+    flex:1; padding:12px; border-radius:10px; text-align:center; font-weight:700; cursor:pointer;
+    border:2px solid var(--sand-dark); background:#fff; color:var(--ink);
+  }
+  .pill.on.from{border-color:var(--coral); background:#FBE9E5;}
+  .pill.on.for{border-color:var(--seafoam); background:#EAF6F4;}
+
+  table.score{width:100%; border-collapse:collapse; font-size:15px;}
+  table.score th, table.score td{text-align:left; padding:9px 8px; border-bottom:1px solid var(--sand-dark);}
+  table.score th{text-transform:uppercase; font-size:11px; letter-spacing:.05em; opacity:.6;}
+  .rank1{color:var(--sun); font-weight:800;}
+
+  .timer{
+    font-family:'Fraunces',serif; font-weight:800; font-size:28px;
+    color:var(--sun-light); background:rgba(8,34,56,0.55); padding:6px 16px; border-radius:10px;
+    border:1px solid rgba(251,243,227,0.2);
+  }
+  .timer.low{color:var(--coral);}
+
+  .badge{display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; background:rgba(42,157,143,0.15); color:var(--seafoam); border:1px solid var(--seafoam);}
+  .badge.wait{background:rgba(244,163,0,0.15); color:var(--sun); border-color:var(--sun);}
+
+  .team-chip{display:inline-flex; align-items:center; gap:6px; background:rgba(251,243,227,0.08); border:1px solid rgba(251,243,227,0.2); padding:6px 12px; border-radius:999px; font-size:14px; margin:0 6px 6px 0;}
+  .dot{width:8px; height:8px; border-radius:50%; background:var(--seafoam);}
+  .dot.off{background:rgba(251,243,227,0.25);}
+
+  .plan-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+  @media(max-width:640px){.plan-grid{grid-template-columns:1fr;}}
+  .plan-box label{color:var(--ink);}
+
+  footer.credit{margin-top:10px; text-align:center; font-size:12px; opacity:0.45;}
+  .center{text-align:center;}
+  .err{color:var(--coral); font-weight:700; font-size:14px; margin-top:8px;}
+  .hidden{display:none !important;}
+  #storageBanner{
+    background:var(--coral); color:#fff; font-weight:700; font-size:14px;
+    padding:12px 18px; border-radius:12px; margin-bottom:16px; box-shadow:var(--shadow);
+  }
+  #storageBanner a{color:#fff; text-decoration:underline;}
+</style>
+</head>
+<body>
+
+<div id="horizon" aria-hidden="true">
+  <div id="sunwrap">
+    <div class="sun-core"></div>
+    <div id="rays"></div>
+  </div>
+  <div class="wave-row wave3"><svg viewBox="0 0 1440 60" preserveAspectRatio="none"><path d="M0,30 C 200,60 400,0 600,30 C 800,60 1000,0 1200,30 C 1320,45 1400,25 1440,30 L1440,60 L0,60 Z" fill="#1C6E8C"></path></svg></div>
+  <div class="wave-row wave2"><svg viewBox="0 0 1440 60" preserveAspectRatio="none"><path d="M0,20 C 240,50 480,0 720,25 C 960,50 1200,10 1440,25 L1440,60 L0,60 Z" fill="#0E4363"></path></svg></div>
+  <div class="wave-row wave1"><svg viewBox="0 0 1440 60" preserveAspectRatio="none"><path d="M0,35 C 220,10 440,55 660,30 C 880,5 1100,45 1440,20 L1440,60 L0,60 Z" fill="#082238"></path></svg></div>
+</div>
+
+<div id="app">
+  <header class="top">
+    <div class="brand"><div class="mark"></div><span>Kalayaan</span></div>
+    <div class="progress-pips" id="pips"></div>
+  </header>
+  <div class="wrap">
+    <div id="storageBanner" class="hidden"></div>
+    <div id="view"></div>
+  </div>
+  <footer class="credit">Laro ukol sa "Ang Tunay na Kalayaan sa Pamamagitan ng Pagmamahal at Paglilingkod sa Kapuwa" · Values Education 10</footer>
+</div>
+
+<script>
+/* =========================================================
+   CONTENT — drawn from the lesson plan
+   ========================================================= */
+const ROUND1 = [ // Freedom sort: "from" = batayang kalayaan (freedom FROM), "for" = tunay na kalayaan (freedom FOR)
+  {t:"Malaya ako mula sa gutom at karahasan sa aking tahanan.", a:"from"},
+  {t:"Ginagamit ko ang aking kalayaan para tumulong sa mga mangingisda sa amin.", a:"for"},
+  {t:"Wala nang pumipigil sa akin na gawin ang gusto ko, kahit ano pa 'yon.", a:"from"},
+  {t:"Kusang-loob akong sumali sa coastal clean-up kahit walang bayad.", a:"for"},
+  {t:"Malaya na kami mula sa mapang-aping pamahalaan.", a:"from"},
+  {t:"Ginagamit ko ang aking boses para ipaglaban ang karapatan ng iba.", a:"for"},
+  {t:"Wala nang nagbabantay o nagsasabi sa akin ng dapat gawin.", a:"from"},
+  {t:"Pinili kong ibahagi ang aking oras para turuan ang mga batang mahirap magbasa.", a:"for"},
+];
+
+const ROUND2 = [ // Dilemma cards — best response applying Layunin/Paraan/Sirkumstansya + decision guide
+  {
+    scenario:"Inaanyayahan ka ng barkada mo na sumagot ng tapat sa exam gamit ang lihim na 'cheat sheet' — sabi nila, 'wala namang nakakaalam.'",
+    options:[
+      "Sasama ako dahil ayokong iwanan ng barkada.",
+      "Tatanggi ako at ipapaliwanag kung bakit — mali ito kahit walang nakakakita.",
+      "Gagawin ko pero babawasan ko lang ng kaunti.",
+      "Sasabihin kong 'bahala na, minsan lang naman.'"
+    ], correct:1,
+    why:"Hindi ligtas, hindi makatarungan sa iba, at hindi ito kilos ng pagmamahal — kaya mali ang paraan kahit ano ang dahilan."
+  },
+  {
+    scenario:"May nakuha kang nakakahiyang larawan ng kaklase at pinipilit ka ng barkada na i-post ito 'para sa likes.'",
+    options:[
+      "I-post ko dahil nakakatawa naman.",
+      "Ipapadala ko na lang sa iilang tao, hindi publiko.",
+      "Tatanggi akong i-post at sasabihin sa kaklase kung may nakakita nito.",
+      "Hihintayin ko na lang kung sino ang mauunang mag-post."
+    ], correct:2,
+    why:"Nakakasakit ito sa kapuwa (hindi may-pagmamahal) at hindi makatarungan — ang tunay na kalayaan ay nagpoprotekta sa dignidad ng iba."
+  },
+  {
+    scenario:"May nakita kang post tungkol sa papalapit na bagyo na hindi mo pa na-verify, pero mabilis itong kumakalat sa grupo n'yo.",
+    options:[
+      "Ishe-share ko agad dahil baka totoo naman.",
+      "Titignan ko muna sa opisyal na balita bago ko ishe-share o babalaan ang iba.",
+      "Ide-delete ko na lang ang grupo.",
+      "Ipapasa ko sa kaibigan para sila na ang mag-verify."
+    ], correct:1,
+    why:"Ang responsableng paggamit ng kalayaan sa media ay sumasangguni muna sa katotohanan bago kumilos — iniiwasan ang kalituhan at takot."
+  },
+  {
+    scenario:"Gusto kang isama ng barkada sa labas, pero alam mong kailangan ka sa sari-sari store ng pamilya n'yo ngayong hapon.",
+    options:[
+      "Sasama ako, may magbabantay din naman sa tindahan.",
+      "Tutulong muna ako sa tindahan, pagkatapos ay makikipag-usap ako sa barkada kung kailan puwede.",
+      "Sasama ako nang tahimik at hindi na lang magpapaalam.",
+      "Sasabihin kong may sakit ako para hindi mapansin."
+    ], correct:1,
+    why:"Ang tunay na kalayaan ay may kalakip na pananagutan sa pamilya — pinipili ang tama nang hindi nawawala ang paggalang sa iba."
+  },
+];
+
+const ROUND3 = [ // Action → Consequence mapping
+  {kilos:"Nagsinungaling upang maiwasan ang parusa.", bunga:"Nawalan ng tiwala ang mga kaibigan at pamilya."},
+  {kilos:"Kusang tumulong sa paglilinis ng baybayin ng Concepcion.", bunga:"Naging inspirasyon sa ibang kabataan na sumali rin."},
+  {kilos:"Nag-post ng hindi pa na-verify na balita tungkol sa bagyo.", bunga:"Nagdulot ito ng pagkalito at hindi kinakailangang takot sa pamayanan."},
+  {kilos:"Nakinig sa payo ng magulang bago gumawa ng malaking desisyon.", bunga:"Naiwasan ang isang malaking pagkakamali."},
+];
+
+const ROUND4_SCENARIOS = [
+  {id:"fisherfolk", title:"Mga Mangingisda ng Sibale", detail:"Nahihirapan ang ilang pamilyang mangingisda dahil sa pagbaba ng huli sa panahon ng tag-lamig."},
+  {id:"disaster", title:"Paghahanda sa Bagyo", detail:"Kailangan ng BDRRMC Youth Volunteers ng dagdag na kamay para sa paghahanda ng relief packs bago dumating ang bagyo."},
+  {id:"literacy", title:"Batang Nahihirapang Bumasa", detail:"May mga batang bata sa baryo na nahihirapang bumasa dahil kulang sa gabay pagkatapos ng klase."},
+];
+
+/* =========================================================
+   FIREBASE CONFIG — paste your own project's config here.
+   Create a free project at https://console.firebase.google.com,
+   enable "Realtime Database" (start in test mode), then copy the
+   config object from Project Settings > General > Your apps > SDK setup.
+   ========================================================= */
+const firebaseConfig = {
+    apiKey: "AIzaSyCwJmtQTXoQ8aeKgTw8_zypFS0NlvEPwfA",
+    authDomain: "mymy-4a81e.firebaseapp.com",
+    databaseURL: "https://mymy-4a81e-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "mymy-4a81e",
+    storageBucket: "mymy-4a81e.firebasestorage.app",
+    messagingSenderId: "201423363192",
+    appId: "1:201423363192:web:ad53abbeb2c46a3e12218d",
+    measurementId: "G-NJNFC90X6S"
+  };
+let db = null;
+let FIREBASE_INIT_ERROR = null;
+if(FIREBASE_CONFIGURED){
+  try{
+    if(typeof firebase === 'undefined') throw new Error('Hindi na-load ang Firebase SDK — baka blocked ang gstatic.com sa network na ito.');
+    firebase.initializeApp(firebaseConfig);
+    db = firebase.database();
+  }catch(e){ FIREBASE_INIT_ERROR = e.message||String(e); }
+}
+
+/* =========================================================
+   STATE + STORAGE HELPERS
+   ========================================================= */
+const S = { role:null, code:null, teamId:null, teamName:null, room:null, listenerRef:null, storageOK:true, lastError:null,
+            r1picks:{}, r2picks:{}, r3picks:{}, plan:{problema:"",layunin:"",hakbang:"",bunga:"",scenario:ROUND4_SCENARIOS[0].id}, exit:{a:"",b:"",c:"",pledge:""} };
+
+function roomRef(code){ return db.ref('kalayaan-rooms/'+code); }
+function uid(){ return Math.random().toString(36).slice(2,10); }
+function genCode(){ const L="ABCDEFGHJKLMNPQRSTUVWXYZ"; let c=''; for(let i=0;i<4;i++) c+=L[Math.floor(Math.random()*L.length)]; return c; }
+
+function freshRoom(code){
+  return {
+    code, phase:'lobby', createdAt:Date.now(),
+    teams:{}, // id -> {name, score, joined}
+    round:0,
+    active:null, // {round, endsAt, duration}
+    revealed:{}, // round -> true
+    answers:{ r1:{}, r2:{}, r3:{} },
+    submitted:{ r1:{}, r2:{}, r3:{} },
+    plans:{}, // teamId -> plan
+    votes:{}, // teamId -> votedForTeamId
+    exitcards:{}, // teamId -> {a,b,c,pledge}
+  };
+}
+
+async function pushRoom(mut){
+  if(!FIREBASE_CONFIGURED || !db){ S.storageOK=false; render(); return; }
+  try{
+    // Firebase transaction — safe even when several teams write at the same moment
+    await roomRef(S.code).transaction(current=>{
+      const room = current || freshRoom(S.code);
+      mut(room);
+      return room;
+    });
+    S.storageOK=true; S.lastError=null;
+  }catch(e){ S.storageOK=false; S.lastError=e.message||String(e); render(); }
+}
+
+function startListening(){
+  stopListening();
+  if(!FIREBASE_CONFIGURED || !db){ S.storageOK=false; return; }
+  S.listenerRef = roomRef(S.code);
+  S.listenerRef.on('value', snap=>{
+    S.room = snap.val();
+    S.storageOK = true; S.lastError=null;
+    render();
+  }, err=>{ S.storageOK=false; S.lastError=err.message||String(err); render(); });
+}
+function stopListening(){ if(S.listenerRef) S.listenerRef.off(); S.listenerRef=null; }
+
+
+/* =========================================================
+   SUN / PROGRESS
+   ========================================================= */
+function buildRays(){
+  const rays = document.getElementById('rays');
+  rays.innerHTML='';
+  for(let i=0;i<8;i++){
+    const d = document.createElement('div');
+    d.className='ray';
+    d.style.transform = `translate(-50%,-100%) rotate(${i*45}deg)`;
+    rays.appendChild(d);
+  }
+}
+function setSunProgress(step){ // 0..4 (0=lobby,4=final)
+  const wrap = document.getElementById('sunwrap');
+  const liftPx = [0, 20, 55, 95, 140][step] || 0;
+  wrap.style.transform = `translateX(-50%) translateY(-${liftPx}px)`;
+  document.querySelectorAll('.pip').forEach((p,i)=> p.classList.toggle('on', i < step));
+}
+function pips(){
+  const el = document.getElementById('pips');
+  el.innerHTML = [1,2,3,4].map(()=>`<div class="pip"></div>`).join('');
+}
+
+/* =========================================================
+   RENDER ROOT
+   ========================================================= */
+function el(html){ const d=document.createElement('div'); d.innerHTML=html; return d.firstElementChild; }
+function view(html){ document.getElementById('view').innerHTML = html; }
+
+function updateBanner(){
+  const b = document.getElementById('storageBanner');
+  if(!FIREBASE_CONFIGURED){
+    b.classList.remove('hidden');
+    b.innerHTML = `⚠️ Kailangan munang i-configure ang Firebase database ng laro (tingnan ang <code>firebaseConfig</code> sa itaas ng file) bago gumana ang multiplayer sa iba't ibang device.`;
+  } else if(FIREBASE_INIT_ERROR){
+    b.classList.remove('hidden');
+    b.innerHTML = `⚠️ Hindi na-initialize ang Firebase. Error: <code>${FIREBASE_INIT_ERROR}</code> — suriin kung tama ang buong <code>firebaseConfig</code> (lalo na ang <code>databaseURL</code>).`;
+  } else if(S.storageOK===false){
+    b.classList.remove('hidden');
+    b.innerHTML = `⚠️ Hindi ma-access ang database ngayon.${S.lastError ? ' Error: <code>'+S.lastError+'</code>' : ''} Karaniwang dahilan: mali o kulang ang <code>databaseURL</code>, o naka-lock ang Realtime Database rules (dapat pinayagan ang read/write). Tingnan ang mensaheng ito para malaman kung alin.`;
+  } else {
+    b.classList.add('hidden');
+  }
+}
+
+function render(){
+  updateBanner();
+  if(!S.role){ return renderRoleSelect(); }
+  if(S.role==='host'){ return renderHost(); }
+  if(S.role==='team'){ return renderTeam(); }
+}
+
+/* ---------------- ROLE SELECT ---------------- */
+function renderRoleSelect(){
+  setSunProgress(0);
+  view(`
+    <div class="eyebrow">Isang laro tungkol sa tunay na kalayaan</div>
+    <h1 style="font-size:38px; margin:0 0 6px;">Kalayaan</h1>
+    <p class="taglish" style="margin-bottom:22px;">"Ang paggawa ba ng lahat ng gusto mo ay nangangahulugang ikaw ay tunay na malaya?"</p>
+    <div class="col2">
+      <div class="card">
+        <span class="badge">Para sa guro</span>
+        <h2>I-host ang Laro</h2>
+        <p>Buksan ang malaking screen / projector. Ito ang magpapatakbo sa apat na yugto ng laro para sa buong klase.</p>
+        <button class="btn block" onclick="goHostSetup()">Simulan bilang Host →</button>
+      </div>
+      <div class="card">
+        <span class="badge wait">Para sa bawat pangkat</span>
+        <h2>Sumali bilang Pangkat</h2>
+        <p>Ilagay ang room code na ipinakita sa malaking screen, at ang pangalan ng inyong pangkat.</p>
+        <button class="btn block secondary" onclick="goTeamJoin()" style="background:var(--seafoam); color:#04241f; box-shadow:none;">Sumali sa Laro →</button>
+      </div>
+    </div>
+  `);
+}
+
+async function goHostSetup(){
+  if(!FIREBASE_CONFIGURED || !db){ S.storageOK=false; S.role='host'; render(); return; }
+  S.role='host'; S.code = genCode();
+  try{
+    await roomRef(S.code).set(freshRoom(S.code));
+    S.storageOK=true;
+  }catch(e){ S.storageOK=false; S.lastError=e.message||String(e); render(); return; }
+  startListening();
+  render();
+}
+function goTeamJoin(){
+  S.role='team';
+  view(`
+    <div class="card">
+      <h2>Sumali sa Laro</h2>
+      <label>Room Code</label>
+      <input type="text" id="joinCode" maxlength="4" style="text-transform:uppercase; letter-spacing:.15em; font-weight:800;" placeholder="ABCD">
+      <div style="height:12px;"></div>
+      <label>Pangalan ng Pangkat</label>
+      <input type="text" id="joinName" maxlength="24" placeholder="Hal. Sibale Falcons">
+      <div id="joinErr" class="err"></div>
+      <div style="height:16px;"></div>
+      <button class="btn block" onclick="doJoin()">Sumali</button>
+      <div style="height:8px;"></div>
+      <button class="btn block ghost" onclick="S.role=null; render();">← Bumalik</button>
+    </div>
+  `);
+}
+async function doJoin(){
+  const code = document.getElementById('joinCode').value.trim().toUpperCase();
+  const name = document.getElementById('joinName').value.trim();
+  const errEl = document.getElementById('joinErr');
+  if(code.length!==4 || !name){ errEl.textContent='Kailangan ng wastong code at pangalan ng pangkat.'; return; }
+  if(!FIREBASE_CONFIGURED || !db){
+    errEl.textContent='Hindi pa na-configure nang tama ang multiplayer database ng laro.'+(FIREBASE_INIT_ERROR ? ' Error: '+FIREBASE_INIT_ERROR : ' Sabihin sa nag-publish ng site na lagyan ng Firebase config.');
+    S.storageOK=false; updateBanner(); return;
+  }
+  let snap;
+  try{ snap = await roomRef(code).once('value'); }
+  catch(e){ errEl.textContent='Hindi makakonekta sa database. Error: '+(e.message||e)+' — suriin ang internet connection at ang Firebase rules.'; return; }
+  if(!snap.exists()){ errEl.textContent='Walang nahanap na room sa code na "'+code+'". Suriin kung tama ang 4-letter code na nasa malaking screen.'; return; }
+  S.code = code; S.teamId = uid(); S.teamName = name;
+  startListening();
+  await pushRoom(r=>{ r.teams[S.teamId] = {name, score:0, joined:Date.now()}; });
+  render();
+}
+
+/* ---------------- HOST VIEWS ---------------- */
+function renderHost(){
+  const room = S.room; if(!room) return;
+  const phase = room.phase;
+  if(phase==='lobby') return hostLobby(room);
+  if(phase==='r1' || phase==='r1-reveal') return hostRound(room,1,ROUND1.length,'"Malayang Pumili" — Freedom From o Freedom For?');
+  if(phase==='r2' || phase==='r2-reveal') return hostRound(room,2,ROUND2.length,'Dilemma Cards');
+  if(phase==='r3' || phase==='r3-reveal') return hostRound(room,3,ROUND3.length,'Kilos at Bunga (Action → Consequence)');
+  if(phase==='r4') return hostRound4(room);
+  if(phase==='r4-vote') return hostRound4Vote(room);
+  if(phase==='r4-reveal') return hostRound4Reveal(room);
+  if(phase==='final') return hostFinal(room);
+}
+
+function teamChips(room, submittedMap){
+  const ids = Object.keys(room.teams);
+  if(!ids.length) return `<p class="muted">Wala pang sumasaling pangkat.</p>`;
+  return ids.map(id=>{
+    const done = submittedMap ? !!submittedMap[id] : false;
+    return `<span class="team-chip"><span class="dot ${submittedMap ? (done?'':'off') : ''}"></span>${room.teams[id].name}</span>`;
+  }).join('');
+}
+
+function hostLobby(room){
+  setSunProgress(0);
+  view(`
+    <div class="card center">
+      <div class="eyebrow">Room Code</div>
+      <div class="code-badge">${room.code}</div>
+      <p class="muted" style="margin-top:10px;">Ipa-type ito ng bawat pangkat sa kanilang device.</p>
+    </div>
+    <div class="card">
+      <h2>Mga Nakasaling Pangkat (${Object.keys(room.teams).length})</h2>
+      <div>${teamChips(room)}</div>
+    </div>
+    <button class="btn block" ${Object.keys(room.teams).length? '' : 'disabled'} onclick="hostStartRound(1)">Simulan ang Round 1 →</button>
+  `);
+}
+
+async function hostStartRound(n){
+  const duration = n===1?90:(n===2?120:90);
+  await pushRoom(r=>{ r.phase='r'+n; r.round=n; r.active={round:n, endsAt:Date.now()+duration*1000, duration}; r.revealed['r'+n]=false; r.answers['r'+n]={}; r.submitted['r'+n]={}; });
+  render();
+}
+
+function hostRound(room, n, itemCount, title){
+  setSunProgress(n);
+  const key = 'r'+n;
+  const revealing = room.phase.endsWith('reveal');
+  const submitted = room.submitted[key]||{};
+  const totalTeams = Object.keys(room.teams).length;
+  const doneCount = Object.values(submitted).filter(Boolean).length;
+  let timerHtml = '';
+  if(!revealing && room.active){
+    timerHtml = `<div class="timer" id="hostTimer">--</div>`;
+  }
+  view(`
+    <div class="card">
+      <div class="row" style="justify-content:space-between; align-items:center;">
+        <div><span class="badge">Round ${n} / 4</span><h2 style="margin:6px 0;">${title}</h2></div>
+        ${timerHtml}
+      </div>
+      <p class="muted">${doneCount} / ${totalTeams||0} pangkat ang nakasumite na.</p>
+      <div>${teamChips(room, submitted)}</div>
+    </div>
+    ${revealing ? hostRevealBlock(room,n,key) : `
+      <div class="card center">
+        <p>Hinihintay ang mga pangkat na sagutan ang kanilang mga device...</p>
+        <div class="row" style="justify-content:center;">
+          <button class="btn" onclick="hostReveal(${n})">Ipakita ang mga Sagot →</button>
+        </div>
+      </div>`}
+  `);
+  if(timerHtml) tickHostTimer();
+}
+
+function tickHostTimer(){
+  const t = document.getElementById('hostTimer');
+  if(!t || !S.room || !S.room.active) return;
+  const secs = Math.max(0, Math.round((S.room.active.endsAt - Date.now())/1000));
+  t.textContent = secs+'s';
+  t.classList.toggle('low', secs<=15);
+  if(secs<=0 && S.room.phase===('r'+S.room.active.round)){
+    hostReveal(S.room.active.round);
+  }
+}
+
+function correctFor(n, itemIdx){
+  if(n===1) return ROUND1[itemIdx].a;
+  if(n===2) return ROUND2[itemIdx].correct;
+  if(n===3) return itemIdx; // consequence index equals action index when correct
+}
+
+async function hostReveal(n){
+  const key='r'+n;
+  await pushRoom(r=>{
+    if(r.revealed[key]) return;
+    r.revealed[key]=true;
+    r.phase = key+'-reveal';
+    const ans = r.answers[key]||{};
+    Object.keys(r.teams).forEach(teamId=>{
+      const teamAns = ans[teamId];
+      let pts = 0;
+      if(teamAns){
+        if(n===1){ ROUND1.forEach((item,i)=>{ if(teamAns[i]===item.a) pts+=5; }); }
+        if(n===2){ ROUND2.forEach((item,i)=>{ if(teamAns[i]===item.correct) pts+=10; }); }
+        if(n===3){ ROUND3.forEach((item,i)=>{ if(teamAns[i]===i) pts+=10; }); }
+      }
+      r.teams[teamId].score = (r.teams[teamId].score||0) + pts;
+    });
+  });
+  render();
+}
+
+function hostRevealBlock(room,n,key){
+  let items;
+  if(n===1) items = ROUND1.map((it,i)=>`<p><strong>${i+1}.</strong> ${it.t} — <span style="color:${it.a==='from'?'var(--warn)':'var(--ok)'}">${it.a==='from'?'Freedom FROM':'Freedom FOR'}</span></p>`).join('');
+  if(n===2) items = ROUND2.map((it,i)=>`<p><strong>${i+1}.</strong> ${it.scenario}<br><span style="color:var(--ok)">✓ ${it.options[it.correct]}</span><br><span class="muted">${it.why}</span></p>`).join('');
+  if(n===3) items = ROUND3.map((it,i)=>`<p><strong>${i+1}.</strong> ${it.kilos} → <span style="color:var(--ok)">${it.bunga}</span></p>`).join('');
+  const board = Object.values(room.teams).sort((a,b)=>b.score-a.score)
+    .map((t,i)=>`<tr><td>${i===0?'🌞 ':''}${t.name}</td><td>${t.score} pts</td></tr>`).join('');
+  return `
+    <div class="card"><h2>Tamang Sagot</h2>${items}</div>
+    <div class="card"><h2>Leaderboard</h2><table class="score"><tr><th>Pangkat</th><th>Puntos</th></tr>${board}</table></div>
+    <button class="btn block" onclick="hostNextAfter(${n})">${n<3?'Susunod na Round →':'Patungo sa Pangkatang Proyekto →'}</button>
+  `;
+}
+
+async function hostNextAfter(n){
+  if(n<3){ await hostStartRound(n+1); }
+  else{
+    await pushRoom(r=>{ r.phase='r4'; r.round=4; });
+    render();
+  }
+}
+
+function hostRound4(room){
+  setSunProgress(4);
+  const plans = room.plans||{};
+  const submittedCount = Object.values(plans).filter(p=>p&&p.submitted).length;
+  view(`
+    <div class="card">
+      <span class="badge">Round 4 / 4 — Kolaboratibo</span>
+      <h2>Community Action Plan: Sibale Island</h2>
+      <p>Pumili ang bawat pangkat ng isang sitwasyon at bumuo ng plano gamit ang <strong>Problema → Layunin → Hakbang → Bunga</strong>.</p>
+      <p class="muted">${submittedCount} / ${Object.keys(room.teams).length||0} pangkat ang nagsumite ng plano.</p>
+      <div>${teamChips(room, Object.fromEntries(Object.entries(plans).map(([k,v])=>[k, v&&v.submitted])))}</div>
+    </div>
+    <button class="btn block" onclick="hostOpenVoting()">Buksan ang Bayanihan Award Voting →</button>
+  `);
+}
+async function hostOpenVoting(){
+  await pushRoom(r=>{ r.phase='r4-vote'; });
+  render();
+}
+function hostRound4Vote(room){
+  setSunProgress(4);
+  const plans = room.plans||{};
+  const votes = room.votes||{};
+  const voteCount = Object.keys(votes).length;
+  const cards = Object.entries(plans).map(([tid,p])=>{
+    if(!p) return '';
+    const scen = ROUND4_SCENARIOS.find(s=>s.id===p.scenario);
+    return `<div class="card"><span class="badge wait">${room.teams[tid]? room.teams[tid].name:'Pangkat'}</span>
+      <h2 style="font-size:18px;">${scen?scen.title:''}</h2>
+      <p><strong>Problema:</strong> ${p.problema||'—'}</p>
+      <p><strong>Layunin:</strong> ${p.layunin||'—'}</p>
+      <p><strong>Hakbang:</strong> ${p.hakbang||'—'}</p>
+      <p><strong>Bunga:</strong> ${p.bunga||'—'}</p></div>`;
+  }).join('');
+  view(`
+    <div class="card center">
+      <h2>Bayanihan Award Voting</h2>
+      <p class="muted">${voteCount} / ${Object.keys(room.teams).length||0} pangkat ang bumoto na para sa paborito nilang plano.</p>
+    </div>
+    ${cards}
+    <button class="btn block" onclick="hostRevealVotes()">Ipakita ang Panalo →</button>
+  `);
+}
+async function hostRevealVotes(){
+  await pushRoom(r=>{
+    const tally = {};
+    Object.values(r.votes||{}).forEach(v=>{ tally[v]=(tally[v]||0)+1; });
+    let winner=null, max=-1;
+    Object.entries(tally).forEach(([tid,c])=>{ if(c>max){max=c; winner=tid;} });
+    if(winner){ r.teams[winner].score = (r.teams[winner].score||0)+20; r.bayanihanWinner=winner; }
+    r.phase='r4-reveal';
+  });
+  render();
+}
+function hostRound4Reveal(room){
+  setSunProgress(4);
+  const winner = room.bayanihanWinner ? room.teams[room.bayanihanWinner] : null;
+  view(`
+    <div class="card center">
+      <div class="eyebrow">Bayanihan Award</div>
+      <h1 style="font-size:32px;">${winner?winner.name:'Walang boto'}</h1>
+      <p class="muted">+20 puntos para sa pinaka-nakakaimpluwensyang planong pangkomunidad.</p>
+    </div>
+    <button class="btn block" onclick="hostGoFinal()">Ipakita ang Huling Leaderboard →</button>
+  `);
+}
+async function hostGoFinal(){
+  await pushRoom(r=>{ r.phase='final'; });
+  render();
+}
+function hostFinal(room){
+  setSunProgress(4);
+  const board = Object.values(room.teams).sort((a,b)=>b.score-a.score)
+    .map((t,i)=>`<tr><td class="${i===0?'rank1':''}">${i===0?'🌞 ':''}${t.name}</td><td>${t.score} pts</td></tr>`).join('');
+  const cards = Object.keys(room.exitcards||{}).length;
+  view(`
+    <div class="card center">
+      <div class="eyebrow">Ang Sikat ng Tunay na Kalayaan</div>
+      <h1 style="font-size:32px;">Huling Leaderboard</h1>
+      <table class="score">${board}</table>
+    </div>
+    <div class="card">
+      <h2>3-2-1 Exit Card</h2>
+      <p class="muted">${cards} / ${Object.keys(room.teams).length||0} pangkat ang nagsumite ng kanilang pagninilay sa sariling device.</p>
+    </div>
+  `);
+}
+
+/* ---------------- TEAM VIEWS ---------------- */
+function renderTeam(){
+  const room = S.room; if(!room) return view(`<div class="card">Kumokonekta...</div>`);
+  const phase = room.phase;
+  if(!room.teams[S.teamId]) return view(`<div class="card">Naghihintay ng host...</div>`);
+  if(phase==='lobby') return teamLobby(room);
+  if(phase==='r1') return teamRound1(room);
+  if(phase==='r1-reveal') return teamRevealScore(room,1);
+  if(phase==='r2') return teamRound2(room);
+  if(phase==='r2-reveal') return teamRevealScore(room,2);
+  if(phase==='r3') return teamRound3(room);
+  if(phase==='r3-reveal') return teamRevealScore(room,3);
+  if(phase==='r4') return teamRound4(room);
+  if(phase==='r4-vote') return teamVote(room);
+  if(phase==='r4-reveal') return teamWaiting(room, 'Binibilang ang mga boto...');
+  if(phase==='final') return teamExitCard(room);
+}
+
+function teamHeader(room){
+  return `<div class="row" style="justify-content:space-between; align-items:center; margin-bottom:6px;">
+    <span class="badge wait">${S.teamName}</span>
+    <span class="muted">Puntos: ${(room.teams[S.teamId]||{}).score||0}</span>
+  </div>`;
+}
+
+function teamLobby(room){
+  setSunProgress(0);
+  view(`
+    <div class="card center">
+      ${teamHeader(room)}
+      <h2>Handa na kayo!</h2>
+      <p class="muted">Hinihintay ang guro na simulan ang laro. Room: <strong>${room.code}</strong></p>
+      <div>${teamChips(room)}</div>
+    </div>
+  `);
+}
+function teamWaiting(room, msg){
+  view(`<div class="card center">${teamHeader(room)}<p>${msg}</p></div>`);
+}
+
+async function teamSubmit(roundKey, payload){
+  await pushRoom(r=>{
+    r.answers[roundKey][S.teamId] = payload;
+    r.submitted[roundKey][S.teamId] = true;
+  });
+  render();
+}
+
+function teamRound1(room){
+  setSunProgress(1);
+  const submitted = (room.submitted.r1||{})[S.teamId];
+  if(submitted) return teamWaiting(room, 'Naisumite na! Hinihintay ang ibang pangkat...');
+  const rows = ROUND1.map((it,i)=>`
+    <div style="margin-bottom:14px;">
+      <p>${i+1}. ${it.t}</p>
+      <div class="pillgroup">
+        <div class="pill ${S.r1picks[i]==='from'?'on from':''}" onclick="setPick('r1picks',${i},'from')">Freedom FROM</div>
+        <div class="pill ${S.r1picks[i]==='for'?'on for':''}" onclick="setPick('r1picks',${i},'for')">Freedom FOR</div>
+      </div>
+    </div>`).join('');
+  view(`
+    <div class="card">
+      ${teamHeader(room)}
+      <h2>Malayang Pumili</h2>
+      <p class="muted">Isa-isahin: Freedom FROM (wala nang pumipigil) o Freedom FOR (para sa paglilingkod at pagmamahal)?</p>
+      ${rows}
+      <button class="btn block" ${Object.keys(S.r1picks).length<ROUND1.length?'disabled':''} onclick="teamSubmit('r1', S.r1picks)">Isumite ang mga Sagot</button>
+    </div>
+  `);
+}
+function setPick(store, idx, val){ S[store][idx]=val; render(); }
+
+function teamRound2(room){
+  setSunProgress(2);
+  const submitted = (room.submitted.r2||{})[S.teamId];
+  if(submitted) return teamWaiting(room, 'Naisumite na! Hinihintay ang ibang pangkat...');
+  const blocks = ROUND2.map((d,qi)=>`
+    <div style="margin-bottom:18px;">
+      <p><strong>Sitwasyon ${qi+1}:</strong> ${d.scenario}</p>
+      ${d.options.map((opt,oi)=>`<button type="button" class="opt ${S.r2picks[qi]===oi?'selected':''}" onclick="setPick('r2picks',${qi},${oi})">${opt}</button>`).join('')}
+    </div>`).join('');
+  view(`
+    <div class="card">
+      ${teamHeader(room)}
+      <h2>Dilemma Cards</h2>
+      <p class="muted">Gabay bago pumili: Ligtas ba? Makatarungan ba? May pagmamahal ba?</p>
+      ${blocks}
+      <button class="btn block" ${Object.keys(S.r2picks).length<ROUND2.length?'disabled':''} onclick="teamSubmit('r2', S.r2picks)">Isumite ang mga Sagot</button>
+    </div>
+  `);
+}
+
+function teamRound3(room){
+  setSunProgress(3);
+  const submitted = (room.submitted.r3||{})[S.teamId];
+  if(submitted) return teamWaiting(room, 'Naisumite na! Hinihintay ang ibang pangkat...');
+  const shuffled = ROUND3.map((it,i)=>({...it, i})); // keep index for scoring; options shown shuffled visually only in select
+  const options = ROUND3.map((it,i)=>`<option value="${i}">${it.bunga}</option>`).join('');
+  const rows = ROUND3.map((it,i)=>`
+    <div style="margin-bottom:14px;">
+      <p><strong>Kilos ${i+1}:</strong> ${it.kilos}</p>
+      <select onchange="setPick('r3picks',${i}, parseInt(this.value))">
+        <option value="">— Piliin ang bunga —</option>
+        ${options}
+      </select>
+    </div>`).join('');
+  view(`
+    <div class="card">
+      ${teamHeader(room)}
+      <h2>Kilos at Bunga</h2>
+      <p class="muted">Itugma ang bawat kilos sa pinaka-malamang na bunga nito.</p>
+      ${rows}
+      <button class="btn block" ${Object.keys(S.r3picks).length<ROUND3.length?'disabled':''} onclick="teamSubmit('r3', S.r3picks)">Isumite ang mga Sagot</button>
+    </div>
+  `);
+}
+
+function teamRevealScore(room, n){
+  const key='r'+n;
+  const submitted = room.submitted[key]||{};
+  if(!submitted[S.teamId]) return teamWaiting(room, 'Nagsara na ang round na ito. Hinihintay ang host...');
+  view(`
+    <div class="card center">
+      ${teamHeader(room)}
+      <h2>Nakita na ng lahat ang tamang sagot sa malaking screen!</h2>
+      <p class="muted">Kasalukuyang puntos: ${(room.teams[S.teamId]||{}).score||0}</p>
+    </div>
+  `);
+}
+
+function teamRound4(room){
+  setSunProgress(4);
+  const existing = (room.plans||{})[S.teamId];
+  if(existing && existing.submitted) return teamWaiting(room, 'Naisumite na ang planong pangkat! Hinihintay ang host na buksan ang voting.');
+  const scenOpts = ROUND4_SCENARIOS.map(s=>`<option value="${s.id}" ${S.plan.scenario===s.id?'selected':''}>${s.title}</option>`).join('');
+  const scen = ROUND4_SCENARIOS.find(s=>s.id===S.plan.scenario);
+  view(`
+    <div class="card">
+      ${teamHeader(room)}
+      <h2>Community Action Plan</h2>
+      <label>Piliin ang Sitwasyon (Sibale Island)</label>
+      <select onchange="S.plan.scenario=this.value; render();">${scenOpts}</select>
+      <p class="muted" style="margin-top:8px;">${scen?scen.detail:''}</p>
+      <div class="plan-grid" style="margin-top:14px;">
+        <div class="plan-box"><label>Problema</label><textarea oninput="S.plan.problema=this.value" placeholder="Ano ang suliranin?">${S.plan.problema}</textarea></div>
+        <div class="plan-box"><label>Layunin</label><textarea oninput="S.plan.layunin=this.value" placeholder="Ano ang gustong maabot?">${S.plan.layunin}</textarea></div>
+        <div class="plan-box"><label>Hakbang</label><textarea oninput="S.plan.hakbang=this.value" placeholder="Anong konkretong hakbang?">${S.plan.hakbang}</textarea></div>
+        <div class="plan-box"><label>Bunga</label><textarea oninput="S.plan.bunga=this.value" placeholder="Anong epekto ang inaasahan?">${S.plan.bunga}</textarea></div>
+      </div>
+      <div style="height:14px;"></div>
+      <button class="btn block" onclick="submitPlan()">Isumite ang Plano</button>
+    </div>
+  `);
+}
+async function submitPlan(){
+  const p = {...S.plan, submitted:true};
+  await pushRoom(r=>{ r.plans[S.teamId]=p; });
+  render();
+}
+
+function teamVote(room){
+  setSunProgress(4);
+  if((room.votes||{})[S.teamId]) return teamWaiting(room, 'Naisumite ang boto! Hinihintay ang resulta...');
+  const others = Object.entries(room.plans||{}).filter(([tid])=>tid!==S.teamId);
+  if(!others.length) return teamWaiting(room, 'Wala pang ibang planong pangkat para bumoto.');
+  const cards = others.map(([tid,p])=>{
+    const scen = ROUND4_SCENARIOS.find(s=>s.id===p.scenario);
+    return `<button type="button" class="opt" onclick="castVote('${tid}')">
+      <strong>${room.teams[tid]?room.teams[tid].name:'Pangkat'}</strong> — ${scen?scen.title:''}<br>
+      <span class="muted">${(p.hakbang||'').slice(0,90)}</span>
+    </button>`;
+  }).join('');
+  view(`
+    <div class="card">
+      ${teamHeader(room)}
+      <h2>Bayanihan Award Voting</h2>
+      <p class="muted">Piliin ang planong pinaka-nakakaimpluwensya sa inyo (hindi puwede ang sarili).</p>
+      ${cards}
+    </div>
+  `);
+}
+async function castVote(tid){
+  await pushRoom(r=>{ r.votes[S.teamId]=tid; });
+  render();
+}
+
+function teamExitCard(room){
+  const done = (room.exitcards||{})[S.teamId];
+  if(done) return view(`
+    <div class="card center">${teamHeader(room)}<h2>Salamat sa paglahok!</h2><p class="muted">Naisumite na ang inyong 3-2-1 Exit Card.</p></div>
+  `);
+  view(`
+    <div class="card">
+      ${teamHeader(room)}
+      <h2>3-2-1 Exit Card</h2>
+      <label>3 bagay na natutuhan tungkol sa tunay na kalayaan</label>
+      <textarea oninput="S.exit.a=this.value">${S.exit.a}</textarea>
+      <label style="margin-top:10px;">2 tanong na natitira sa isip mo</label>
+      <textarea oninput="S.exit.b=this.value">${S.exit.b}</textarea>
+      <label style="margin-top:10px;">1 pangako sa sarili (isang konkretong kilos)</label>
+      <textarea oninput="S.exit.c=this.value">${S.exit.c}</textarea>
+      <div style="height:12px;"></div>
+      <button class="btn block" onclick="submitExit()">Isumite</button>
+    </div>
+  `);
+}
+async function submitExit(){
+  const card = {...S.exit, submittedAt:Date.now()};
+  await pushRoom(r=>{ r.exitcards[S.teamId]=card; });
+  render();
+}
+
+/* =========================================================
+   INIT
+   ========================================================= */
+buildRays();
+pips();
+S.storageOK = FIREBASE_CONFIGURED && !FIREBASE_INIT_ERROR;
+render();
+setInterval(()=>{ if(S.role==='host' && S.room && S.room.active && !S.room.phase.endsWith('reveal')) tickHostTimer(); }, 1000);
+</script>
+</body>
+</html>
